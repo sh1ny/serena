@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from queue import Empty, Queue
-from typing import Any
+from typing import Any, cast
 
 import psutil
 from sensai.util.string import ToStringMixin
@@ -185,31 +185,43 @@ class LanguageServerProcess:
 
         cmd = self.process_launch_info.cmd
         is_windows = platform.system() == "Windows"
+        use_shell = True
         if not isinstance(cmd, str) and not is_windows:
             # Since we are using the shell, we need to convert the command list to a single string
             # on Linux/macOS
             cmd = " ".join(map(quote_arg, cmd))
+        elif not isinstance(cmd, str) and is_windows:
+            # On Windows, list-based commands should be launched directly.
+            # Wrapping interactive stdio processes in cmd.exe via shell=True can break request/response I/O.
+            use_shell = False
         log.info("Starting language server process via command: %s", self.process_launch_info.cmd)
         kwargs = subprocess_kwargs()
-        kwargs["start_new_session"] = self.start_independent_lsp_process
-        self.process = subprocess.Popen(
+        if is_windows and not use_shell:
+            # For stdio-based child processes on Windows, CREATE_NO_WINDOW and
+            # CREATE_NEW_PROCESS_GROUP can interfere with the anonymous pipe handles
+            # used for request/response traffic. Launch these children directly.
+            kwargs.pop("creationflags", None)
+        else:
+            kwargs["start_new_session"] = self.start_independent_lsp_process
+        process: Any = subprocess.Popen(
             cmd,
             stdout=subprocess.PIPE,
             stdin=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=child_proc_env,
             cwd=self.process_launch_info.cwd,
-            shell=True,
+            shell=use_shell,
             **kwargs,
         )
+        self.process = cast(subprocess.Popen[bytes], process)
 
         # Check if process terminated immediately
-        if self.process.returncode is not None:
+        if process.returncode is not None:
             log.error("Language server has already terminated/could not be started")
             # Process has already terminated
-            stderr_data = self.process.stderr.read() if self.process.stderr else b""
-            error_message = stderr_data.decode("utf-8", errors="replace")
-            raise RuntimeError(f"Process terminated immediately with code {self.process.returncode}. Error: {error_message}")
+            stderr_data = process.stderr.read() if process.stderr else b""
+            error_message = stderr_data.decode("utf-8", errors="replace") if isinstance(stderr_data, bytes) else str(stderr_data)
+            raise RuntimeError(f"Process terminated immediately with code {process.returncode}. Error: {error_message}")
 
         # start threads to read stdout and stderr of the process
         threading.Thread(

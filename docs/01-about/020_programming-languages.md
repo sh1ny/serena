@@ -49,7 +49,7 @@ Some languages require additional installations or setup steps, as noted.
 * **Fortran**   
   (requires installation of fortls: `pip install fortls`)
 * **GDScript (Godot)**
-  (connects to a running Godot editor LSP endpoint; defaults to `127.0.0.1:6005`; configurable via `ls_specific_settings.gdscript`)
+  (experimental/explicit opt-in; connects to a running Godot editor LSP endpoint; defaults to `127.0.0.1:6005`; configurable via `ls_specific_settings.gdscript`)
 * **Go**  
   (requires installation of `gopls`)
 * **Groovy**  

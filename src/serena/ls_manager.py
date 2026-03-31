@@ -171,7 +171,10 @@ class LanguageServerManager:
             raise ValueError(f"No language server factory available to create language server for {language}")
         language_server = self._language_server_factory.create_language_server(language)
         language_server.start()
+        previous_language_server = self._language_servers.get(language)
         self._language_servers[language] = language_server
+        if self._default_language_server is previous_language_server:
+            self._default_language_server = language_server
         return language_server
 
     def restart_language_server(self, language: Language) -> SolidLanguageServer:

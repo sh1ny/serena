@@ -316,6 +316,7 @@ Notes:
 
 Serena's GDScript support connects to Godot's built-in LSP endpoint (TCP).
 By default, Serena connects to `127.0.0.1:6005`.
+Configure `gdscript` explicitly in `project.yml`; it is not auto-detected.
 
 Configure via `ls_specific_settings.gdscript` in `serena_config.yml`:
 

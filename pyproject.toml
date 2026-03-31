@@ -318,6 +318,7 @@ markers = [
   "markdown: language server running for Markdown",
   "julia: Julia language server tests",
   "fortran: language server running for Fortran",
+  "gdscript: language server running for GDScript via a Godot TCP endpoint",
   "haskell: Haskell language server tests",
   "yaml: language server running for YAML",
   "powershell: language server running for PowerShell",

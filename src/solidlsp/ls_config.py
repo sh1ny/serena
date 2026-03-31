@@ -65,7 +65,7 @@ class Language(str, Enum):
     GDSCRIPT = "gdscript"
     """GDScript language server support for Godot projects.
     Uses Serena's built-in TCP transport adapter to connect to a running Godot editor
-    (default host/port: 127.0.0.1:6005).
+    (default host/port: 127.0.0.1:6005). Must be explicitly configured.
     """
     HASKELL = "haskell"
     GROOVY = "groovy"
@@ -140,6 +140,7 @@ class Language(str, Enum):
             self.TYPESCRIPT_VTS,
             self.PYTHON_JEDI,
             self.CSHARP_OMNISHARP,
+            self.GDSCRIPT,
             self.RUBY_SOLARGRAPH,
             self.PHP_PHPACTOR,
             self.MARKDOWN,

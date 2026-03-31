@@ -19,7 +19,7 @@ project_name: "project_name"
 # Note:
 #   - For C, use cpp
 #   - For JavaScript, use typescript
-#   - For Godot GDScript, use gdscript
+#   - For Godot GDScript, use gdscript (explicit opt-in; requires a running Godot editor with LSP enabled)
 #   - For Free Pascal/Lazarus, use pascal
 # Special requirements:
 #   Some languages require additional setup/installations.

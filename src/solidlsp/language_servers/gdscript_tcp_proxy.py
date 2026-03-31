@@ -9,19 +9,67 @@ import argparse
 import socket
 import sys
 import threading
+from typing import BinaryIO
+
+from solidlsp.lsp_protocol_handler.server import content_length
 
 BUFFER_SIZE = 64 * 1024
+
+
+def _read_exact(stream: BinaryIO, num_bytes: int) -> bytes | None:
+    data = b""
+    while len(data) < num_bytes:
+        try:
+            chunk = stream.read(num_bytes - len(data))
+        except ValueError:
+            return None
+        if not chunk:
+            return None
+        data += chunk
+    return data
+
+
+def _read_lsp_message(stdin: BinaryIO) -> bytes | None:
+    header_lines: list[bytes] = []
+    expected_body_length: int | None = None
+
+    # reading the LSP headers
+    while True:
+        try:
+            line = stdin.readline()
+        except ValueError:
+            return None
+        if not line:
+            return None
+        header_lines.append(line)
+        parsed_length = content_length(line)
+        if parsed_length is not None:
+            expected_body_length = parsed_length
+        if line in {b"\r\n", b"\n"}:
+            break
+
+    if expected_body_length is None:
+        raise ValueError("Missing Content-Length header in message received from stdin")
+
+    # reading the LSP body
+    body = _read_exact(stdin, expected_body_length)
+    if body is None:
+        return None
+    # Godot's built-in LSP accepts standard Content-Length framing, but it does
+    # not reliably respond when additional headers like Content-Type are present.
+    # Normalize messages to the minimal framing before forwarding over TCP.
+    return f"Content-Length: {expected_body_length}\r\n\r\n".encode("ascii") + body
 
 
 def _pipe_stdin_to_socket(sock: socket.socket) -> None:
     stdin = sys.stdin.buffer
     try:
         while True:
-            data = stdin.read(BUFFER_SIZE)
+            data = _read_lsp_message(stdin)
             if not data:
                 break
             sock.sendall(data)
-    except (BrokenPipeError, OSError):
+    except (BrokenPipeError, OSError, ValueError):
         # The remote endpoint may close first; that's expected during shutdown.
         pass
     finally:
@@ -61,8 +109,8 @@ def main() -> int:
         return 2
 
     sock.settimeout(None)
-    stdin_thread = threading.Thread(target=_pipe_stdin_to_socket, args=(sock,), name="gdscript-stdin-to-tcp", daemon=True)
-    stdout_thread = threading.Thread(target=_pipe_socket_to_stdout, args=(sock,), name="gdscript-tcp-to-stdout", daemon=True)
+    stdin_thread = threading.Thread(target=_pipe_stdin_to_socket, args=(sock,), name="gdscript-stdin-to-tcp")
+    stdout_thread = threading.Thread(target=_pipe_socket_to_stdout, args=(sock,), name="gdscript-tcp-to-stdout")
 
     stdin_thread.start()
     stdout_thread.start()
@@ -74,7 +122,11 @@ def main() -> int:
     except OSError:
         pass
     sock.close()
-    stdin_thread.join(timeout=0.2)
+    try:
+        sys.stdin.close()
+    except OSError:
+        pass
+    stdin_thread.join(timeout=1.0)
     return 0
 
 
